@@ -4,15 +4,16 @@ import * as A from './api';
 import * as T from './tower';
 import * as D3 from './stage';
 import * as BG from './bg';
+import * as M from './music';
 
 // ---------- estado ----------
 interface Run { floor: number; allies: Mon[]; lead: number; foe: T.Foe; won: boolean }
 interface State {
   v: 1; phase: 'new' | 'balls' | 'play'; gens: number[]; balls: Mon[]; open: number[]; pet: Mon | null; nick: string;
   food: number; energy: number; mood: number; clean: number; bond: number; sick: boolean; bad: number; asleep: boolean; poops: number; last: number; born: number;
-  coins: number; bag: Record<string, number>; run: Run | null; learn: string[]; rec: { floor: number; runs: number; wins: number; losses: number; clears: number; swaps: number }; snd: boolean; fast: boolean; d3: boolean; rules: number; bg: string;
+  coins: number; bag: Record<string, number>; run: Run | null; learn: string[]; rec: { floor: number; runs: number; wins: number; losses: number; clears: number; swaps: number }; snd: boolean; mus: boolean; fast: boolean; d3: boolean; rules: number; bg: string;
 }
-const fresh = (): State => ({ v: 1, phase: 'new', gens: A.GENS.map((_, i) => i), balls: [], open: [], pet: null, nick: '', food: 80, energy: 100, mood: 80, clean: 100, bond: 20, sick: false, bad: 0, asleep: false, poops: 0, last: Date.now(), born: Date.now(), coins: 300, bag: { 'oran-berry': 5, potion: 3 }, run: null, learn: [], rec: { floor: 0, runs: 0, wins: 0, losses: 0, clears: 0, swaps: 0 }, snd: true, fast: false, d3: false, rules: 7, bg: '' });
+const fresh = (): State => ({ v: 1, phase: 'new', gens: A.GENS.map((_, i) => i), balls: [], open: [], pet: null, nick: '', food: 80, energy: 100, mood: 80, clean: 100, bond: 20, sick: false, bad: 0, asleep: false, poops: 0, last: Date.now(), born: Date.now(), coins: 300, bag: { 'oran-berry': 5, potion: 3 }, run: null, learn: [], rec: { floor: 0, runs: 0, wins: 0, losses: 0, clears: 0, swaps: 0 }, snd: true, mus: true, fast: false, d3: false, rules: 7, bg: '' });
 let S = fresh();
 const SHINY = 1 / 40, KEY = 'poke-pet-save';
 let saveT = 0, warned = false;
@@ -335,7 +336,7 @@ let tut: { m: MoveData; c: number }[] | null = null;
 function vTutor() { if (!tut) return go('stats'); setBot(`${head('Tutor', 'go:stats')}<p><b class="px">${S.coins} ₽</b> <span class="mute">Recordar un movimiento cuesta 200 ₽ y una MT, 800 ₽.</span></p>${tut.map(({ m, c }, i) => `<div class="it" style="grid-template-columns:1fr auto"><div><b>${esc(m.name)}</b>${ty(m.type)} <span class="mute">${m.cls === 'status' ? 'Estado' : `${m.cls === 'physical' ? 'Físico' : 'Especial'}, potencia ${m.power ?? 'variable'}`}${m.acc ? `, precisión ${m.acc}` : ''}</span></div>${btn('teach:' + i, c + ' ₽', 'go', S.coins < c)}</div>`).join('') || '<p>No le queda nada por aprender aquí.</p>'}`); }
 let wipe = false;
 function vBgs() { const now = petBg(), l = BG.choices(S.pet!.types); return `<h3>Fondo</h3><p class="mute">Se elige solo según el tipo de ${esc(petName())}. Toca otro si te gusta más.</p><div class="g3">${l.map(c => `<button class="card c bgc ${c.id === now ? 'on' : ''}" data-a="bg:${c.id}" aria-pressed="${c.id === now}">${BG.canvas(c.id, 'mini')}<b>${c.n}</b><span class="mute">${E.TYPE_ES[c.t]}</span></button>`).join('')}</div>`; }
-function vOpts() { setBot(`${head('Ajustes')}<div class="g2">${btn('snd', S.snd ? 'Sonido: sí' : 'Sonido: no')}${btn('fast', S.fast ? 'Combates: rápidos' : 'Combates: normales')}</div>${btn('d3', S.d3 ? 'Modelos 3D: sí' : 'Modelos 3D: no (sprites animados)')}${vBgs()}<h3>Partida</h3><p class="mute">Se guarda sola en este navegador. Haz una copia si vas a cambiar de aparato o a borrar datos.</p><div class="g2">${btn('exp', 'Descargar copia')}${btn('imp', 'Cargar copia')}</div><input type="file" id="file" accept=".json,application/json" hidden>${btn('wipe', wipe ? 'Toca otra vez para borrar todo' : 'Empezar de cero', wipe ? 'red' : '')}<p class="mute">Datos y sprites de PokéAPI. Modelos del proyecto Pokemon-3D-api. Proyecto personal sin relación con Nintendo, Game Freak ni The Pokémon Company.</p>`); }
+function vOpts() { setBot(`${head('Ajustes')}<div class="g2">${btn('snd', S.snd ? 'Sonido: sí' : 'Sonido: no')}${btn('mus', S.mus ? 'Música: sí' : 'Música: no', '', !S.snd)}</div>${btn('fast', S.fast ? 'Combates: rápidos' : 'Combates: normales')}${btn('d3', S.d3 ? 'Modelos 3D: sí' : 'Modelos 3D: no (sprites animados)')}${vBgs()}<h3>Partida</h3><p class="mute">Se guarda sola en este navegador. Haz una copia si vas a cambiar de aparato o a borrar datos.</p><div class="g2">${btn('exp', 'Descargar copia')}${btn('imp', 'Cargar copia')}</div><input type="file" id="file" accept=".json,application/json" hidden>${btn('wipe', wipe ? 'Toca otra vez para borrar todo' : 'Empezar de cero', wipe ? 'red' : '')}<p class="mute">Datos y sprites de PokéAPI. Modelos del proyecto Pokemon-3D-api. Proyecto personal sin relación con Nintendo, Game Freak ni The Pokémon Company.</p>`); }
 
 // ---------- minijuego ----------
 function miniGame() {
@@ -382,7 +383,7 @@ const ACT: Record<string, (x: string) => any> = {
   sw: async x => { const B = bt!, i = +x, m = B.b.s[0].team[i]; if (B.busy || i === B.b.s[0].cur) return; if (m.hp <= 0) return toast(`${m.name} no puede combatir.`); if (B.must) { B.must = false; B.busy = true; B.tab = 'moves'; vBattle(); await playEv(E.switchIn(B.b, 0, i)); return unlock(); } if (!E.canSwitch(B.b, 0)) return toast('No puede retirarse: está atrapado.'); act({ k: 'switch', i }); },
   bitem: x => { const B = bt!; if (B.busy) return; const c = clone(E.act(B.b, 0)); if (!ITEMS[x].use(c)) return toast('No tendría efecto.'); take(x); save(); act({ k: 'item', name: ITEMS[x].n, apply: m => { ITEMS[x].use(m); } }); },
   flee: () => { if (bt!.busy) return; if (!quit) { quit = true; return vBattle(); } bt!.b.over = 1; finish(bt!.kind === 'wild'); },
-  fast: () => { S.fast = !S.fast; save(); render(); }, snd: () => { S.snd = !S.snd; save(); render(); }, d3: () => { S.d3 = !S.d3; if (S.d3 && !D3.available()) { S.d3 = false; toast('Este navegador no permite gráficos 3D.'); } topKey = ''; save(); render(); }, bg: x => { S.bg = x; save(); render(); },
+  fast: () => { S.fast = !S.fast; save(); render(); }, snd: () => { S.snd = !S.snd; save(); render(); }, mus: () => { S.mus = !S.mus; save(); render(); }, d3: () => { S.d3 = !S.d3; if (S.d3 && !D3.available()) { S.d3 = false; toast('Este navegador no permite gráficos 3D.'); } topKey = ''; save(); render(); }, bg: x => { S.bg = x; save(); render(); },
   sg: x => { sg = +x; vSwap(); }, sr: x => { sr = +x; vSwap(); }, climb: () => climb(false), trade: () => climb(true),
   forget: x => { const s = S.pet!.moves[+x], m = pend!; if (S.coins < cost) return; S.coins -= cost; S.pet!.moves[+x] = { m, pp: m.pp }; S.learn = S.learn.filter(l => l !== m.slug); toast(`Olvidó ${s.m.name} y aprendió ${m.name}.`); pend = null; cost = 0; tut = null; save(); go(S.learn.length ? 'learn' : 'home'); },
   nolearn: () => { S.learn = S.learn.filter(l => l !== pend!.slug); pend = null; save(); go(S.learn.length ? 'learn' : 'home'); },
@@ -398,7 +399,9 @@ document.addEventListener('click', e => {
   if (t.disabled || working || !t.dataset.a) return; const [a, ...r] = t.dataset.a.split(':'); ACT[a]?.(r.join(':'));
 });
 let rw = 0; addEventListener('resize', () => { clearTimeout(rw); rw = window.setTimeout(() => { if (view === 'battle' && bt) { for (const s of [0, 1]) if (shown[s].hp > 0) fig(s); } else if (view !== 'game' && !(document.activeElement instanceof HTMLInputElement)) { topKey = ''; render(); } }, 200); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { tick(); saveNow(); } else if (view === 'home') { tick(); render(); } });
+// los navegadores solo dejan sonar tras un toque; va después del manejador de acciones para ver ya el ajuste nuevo
+document.addEventListener('click', () => { const on = S.snd && S.mus; if (!ac && !on) return; try { ac ||= new AudioContext(); if (ac.state !== 'running') ac.resume(); M.play(ac, on); } catch { /* sin audio */ } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) ac?.suspend(); else ac?.resume(); if (document.hidden) { tick(); saveNow(); } else if (view === 'home') { tick(); render(); } });
 setInterval(() => { tick(); if (view === 'home' && S.phase === 'play' && !working) render(); }, 15000);
 
 (async () => {
