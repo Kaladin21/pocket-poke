@@ -12,6 +12,7 @@ Para recuperarla: Ajustes > Cargar copia.
 ESTADO DEL PROYECTO (versión 2, 30 de diciembre de 2026)
 - 809 Pokémon, 1.ª a 7.ª generación, con modelos 3D
 - Mascota: hambre, energía, ánimo, higiene, vínculo, evolución
+- 54 fondos en pixel art, 3 por tipo, con día y noche (se cambian en Ajustes > Fondo)
 - Entrenamiento, tienda, tutor y minijuego
 - Torre de 50 entrenadores, 3 contra 3, con intercambio tras cada victoria
 Pendiente: 3D para casi todos los shiny y las tarjetas pequeñas, megaevoluciones,

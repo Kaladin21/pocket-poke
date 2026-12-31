@@ -3,15 +3,16 @@ import type { Mon, MoveData, Battle, Action, Ev } from './engine';
 import * as A from './api';
 import * as T from './tower';
 import * as D3 from './stage';
+import * as BG from './bg';
 
 // ---------- estado ----------
 interface Run { floor: number; allies: Mon[]; lead: number; foe: T.Foe; won: boolean }
 interface State {
   v: 1; phase: 'new' | 'balls' | 'play'; gens: number[]; balls: Mon[]; open: number[]; pet: Mon | null; nick: string;
   food: number; energy: number; mood: number; clean: number; bond: number; sick: boolean; bad: number; asleep: boolean; poops: number; last: number; born: number;
-  coins: number; bag: Record<string, number>; run: Run | null; learn: string[]; rec: { floor: number; runs: number; wins: number; losses: number; clears: number; swaps: number }; snd: boolean; fast: boolean; d3: boolean; rules: number;
+  coins: number; bag: Record<string, number>; run: Run | null; learn: string[]; rec: { floor: number; runs: number; wins: number; losses: number; clears: number; swaps: number }; snd: boolean; fast: boolean; d3: boolean; rules: number; bg: string;
 }
-const fresh = (): State => ({ v: 1, phase: 'new', gens: A.GENS.map((_, i) => i), balls: [], open: [], pet: null, nick: '', food: 80, energy: 100, mood: 80, clean: 100, bond: 20, sick: false, bad: 0, asleep: false, poops: 0, last: Date.now(), born: Date.now(), coins: 300, bag: { 'oran-berry': 5, potion: 3 }, run: null, learn: [], rec: { floor: 0, runs: 0, wins: 0, losses: 0, clears: 0, swaps: 0 }, snd: true, fast: false, d3: true, rules: 7 });
+const fresh = (): State => ({ v: 1, phase: 'new', gens: A.GENS.map((_, i) => i), balls: [], open: [], pet: null, nick: '', food: 80, energy: 100, mood: 80, clean: 100, bond: 20, sick: false, bad: 0, asleep: false, poops: 0, last: Date.now(), born: Date.now(), coins: 300, bag: { 'oran-berry': 5, potion: 3 }, run: null, learn: [], rec: { floor: 0, runs: 0, wins: 0, losses: 0, clears: 0, swaps: 0 }, snd: true, fast: false, d3: true, rules: 7, bg: '' });
 let S = fresh();
 const SHINY = 1 / 40, KEY = 'poke-pet-save';
 let saveT = 0, warned = false;
@@ -66,8 +67,8 @@ top.addEventListener('pointerdown', e => { const m = (e.target as HTMLElement).c
 type View = 'home' | 'bag' | 'shop' | 'stats' | 'train' | 'tower' | 'battle' | 'result' | 'swap' | 'game' | 'opts' | 'learn' | 'tutor' | 'fame';
 let view: View = 'home', topKey = '';
 function go(v: View) { view = v; render(); }
-function setTop(key: string, html: string) { if (topKey === key) return false; topKey = key; top.innerHTML = html; return true; }
-function setBot(body: string, foot = '') { const old = bot.querySelector('.body'), k = view + S.phase, y = old && bot.dataset.k === k ? old.scrollTop : 0; bot.dataset.k = k; bot.innerHTML = `<div class="body">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}`; bot.querySelector('.body')!.scrollTop = y; }
+function setTop(key: string, html: string) { if (topKey === key) return false; topKey = key; top.innerHTML = html; BG.tick(true); return true; }
+function setBot(body: string, foot = '') { const old = bot.querySelector('.body'), k = view + S.phase, y = old && bot.dataset.k === k ? old.scrollTop : 0; bot.dataset.k = k; bot.innerHTML = `<div class="body">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}`; bot.querySelector('.body')!.scrollTop = y; BG.tick(true); }
 let working = false;
 async function work<R>(label: string, f: () => Promise<R>): Promise<R | undefined> {
   if (working) return; working = true;
@@ -85,17 +86,17 @@ async function work<R>(label: string, f: () => Promise<R>): Promise<R | undefine
 }
 
 // ---------- escena ----------
-const LAND: Record<string, [string, string, string]> = { water: ['#7cc9d9', '#f1dc9a', '#e6c877'], ice: ['#cfe7f0', '#eef7fa', '#d8eaf1'], rock: ['#b59d7c', '#cbb489', '#b89c6d'], ground: ['#cf9a62', '#e0b576', '#c99955'], fire: ['#b0634a', '#c98056', '#a9603e'], ghost: ['#5f5a86', '#7d77a6', '#645e8c'], dark: ['#4f5a74', '#6b7894', '#56627c'], electric: ['#8cb65c', '#d6cf62', '#bdb548'], steel: ['#8d9bb0', '#b3bdc9', '#98a4b4'], fairy: ['#e3a6c6', '#f3c9dc', '#e6adc8'], psychic: ['#a98fc9', '#cfb3dc', '#b797c9'] };
-const phaseDay = () => { const h = new Date().getHours(); return h < 6 || h >= 20 ? 'night' : h < 9 ? 'dawn' : h >= 18 ? 'dusk' : 'day'; };
-function scene(t: string) { const [a, b, c] = LAND[t] || ['#6fbf6a', '#92d36d', '#74bb52']; return `<div class="sky ${phaseDay()}"><div class="orb"></div><svg class="land" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 130q60-50 130-14t130-10 140 4v130H0z" fill="${a}"/><path d="M0 165q90-26 200-8t200-6v89H0z" fill="${b}"/><path d="M0 210q110-14 220-2t180-4v36H0z" fill="${c}"/></svg></div>`; }
+/** Fondo pixel art: lo dibuja bg.ts */
+const scene = (id: string) => `<div class="sky">${BG.canvas(id)}</div>`;
+const petBg = () => BG.pickFor(S.pet!, S.bg);
 const petH = () => top.clientHeight * .52;
 function petLine() {
   const p = S.pet!, n = petName();
   if (S.asleep) return `${n} duerme plácidamente`; if (S.sick) return `${n} está enfermo: dale Polvo Curación`; if (S.food < 20) return `${n} tiene mucha hambre`; if (S.clean < 25 || S.poops > 2) return `${n} necesita un baño`; if (S.energy < 15) return `${n} se cae de sueño`; if (hpp(p) < 30) return `${n} está herido`; if (S.mood < 25) return `${n} se aburre`; return S.bond > 80 ? `${n} te adora` : `${n} está contento`;
 }
 function homeTop() {
-  const p = S.pet!, k = `home${p.uid}${p.id}${S.asleep}${S.poops}${phaseDay()}${p.lvl}${p.shiny}`;
-  if (setTop(k, `${scene(p.types[0])}<div class="tag"><div class="px">${esc(petName())}${sex(p)}${p.shiny ? ' ★' : ''}</div>Nv. ${p.lvl}</div><div class="tag r" id="coins"></div>${Array.from({ length: S.poops }, (_, i) => `<button class="poop" data-a="bath" style="left:${[14, 78, 62, 30][i]}%" aria-label="Limpiar"><svg viewBox="0 0 30 26"><path d="M15 1q7 4 3 8 8 1 5 7 6 2 4 8H3q-3-6 4-8-3-6 4-7 5-3 4-8z" fill="#7a4e2b"/></svg></button>`).join('')}<button class="pet ${S.asleep ? 'zz' : ''}" id="pet" data-a="pat" aria-label="Acariciar">${img(p, petH(), false, '', undefined, -.25)}</button><div class="say" id="say"></div>`)) petX = 50;
+  const p = S.pet!, k = `home${p.uid}${p.id}${S.asleep}${S.poops}${petBg()}${p.lvl}${p.shiny}`;
+  if (setTop(k, `${scene(petBg())}<div class="tag"><div class="px">${esc(petName())}${sex(p)}${p.shiny ? ' ★' : ''}</div>Nv. ${p.lvl}</div><div class="tag r" id="coins"></div>${Array.from({ length: S.poops }, (_, i) => `<button class="poop" data-a="bath" style="left:${[14, 78, 62, 30][i]}%" aria-label="Limpiar"><svg viewBox="0 0 30 26"><path d="M15 1q7 4 3 8 8 1 5 7 6 2 4 8H3q-3-6 4-8-3-6 4-7 5-3 4-8z" fill="#7a4e2b"/></svg></button>`).join('')}<button class="pet ${S.asleep ? 'zz' : ''}" id="pet" data-a="pat" aria-label="Acariciar">${img(p, petH(), false, '', undefined, -.25)}</button><div class="say" id="say"></div>`)) petX = 50;
   $('#say').textContent = petLine(); $('#coins').textContent = `${S.coins} ₽`;
 }
 let petX = 50;
@@ -162,12 +163,12 @@ function render() {
   ({ home: vHome, bag: vBag, shop: vShop, stats: vStats, train: vTrain, tower: vTower, battle: vBattle, result: vResult, swap: vSwap, game: () => { }, opts: vOpts, learn: vLearn, tutor: vTutor, fame: vFame } as Record<View, () => void>)[view]();
 }
 function vNew() {
-  setTop('new', `${scene('normal')}<div class="balls">${[0, 1, 2].map(() => `<button tabindex="-1" aria-hidden="true"><img class="ball" src="${A.ITEM('poke-ball')}" alt=""></button>`).join('')}</div>`);
+  setTop('new', `${scene('normal:0')}<div class="balls">${[0, 1, 2].map(() => `<button tabindex="-1" aria-hidden="true"><img class="ball" src="${A.ITEM('poke-ball')}" alt=""></button>`).join('')}</div>`);
   setBot(`<h1>Tres Poké Balls, una mascota</h1><p>En cada una hay un Pokémon al azar. Ábrelas, míralos con calma y quédate con uno. Con mucha suerte, alguno saldrá shiny.</p><h3>¿De qué regiones pueden salir?</h3><div class="g3">${A.GENS.map((g, i) => `<button class="card ${S.gens.includes(i) ? 'on' : ''}" data-a="gen:${i}" aria-pressed="${S.gens.includes(i)}"><b>${g[2]}</b><span class="mute">${i + 1}.ª gen.</span></button>`).join('')}</div>`, btn('roll', 'Repartir Poké Balls', 'go'));
 }
 let sel = -1;
 function vBalls() {
-  setTop('balls' + S.open.join() + sel, `${scene('normal')}<div class="balls">${S.balls.map((m, i) => S.open.includes(i) ? `<button class="${sel === i ? 'on' : ''}" data-a="ball:${i}">${img(m, top.clientHeight * .5, false, 'mon', top.clientWidth / 3 - 6)}<em class="${m.shiny ? 'shy' : ''}">${esc(m.name)}${m.shiny ? ' ★' : ''}</em></button>` : `<button data-a="ball:${i}" aria-label="Abrir Poké Ball ${i + 1}"><img class="ball" src="${A.ITEM('poke-ball')}" alt=""></button>`).join('')}</div>`);
+  setTop('balls' + S.open.join() + sel, `${scene(S.balls[sel] ? BG.pickFor(S.balls[sel]) : 'normal:0')}<div class="balls">${S.balls.map((m, i) => S.open.includes(i) ? `<button class="${sel === i ? 'on' : ''}" data-a="ball:${i}">${img(m, top.clientHeight * .5, false, 'mon', top.clientWidth / 3 - 6)}<em class="${m.shiny ? 'shy' : ''}">${esc(m.name)}${m.shiny ? ' ★' : ''}</em></button>` : `<button data-a="ball:${i}" aria-label="Abrir Poké Ball ${i + 1}"><img class="ball" src="${A.ITEM('poke-ball')}" alt=""></button>`).join('')}</div>`);
   const m = S.balls[sel];
   if (!m) return setBot(`<h2>Toca una Poké Ball</h2><p class="mute">Te quedan ${3 - S.open.length} por abrir. La decisión es para toda la partida.</p>`);
   setBot(`<div class="row"><h2>${esc(m.name)}${sex(m)}</h2>${m.types.map(ty).join('')}${m.shiny ? '<span class="ty" style="--c:#8a6500">Shiny</span>' : ''}</div><p class="mute" id="fl"></p><p>Nivel ${m.lvl} · Naturaleza <b>${E.NATURES[m.nature]}</b></p>${statRows(m)}<h3>Movimientos</h3><div class="g2">${m.moves.map(s => mvBtn('', s)).join('')}</div>${S.open.length < 3 ? `<p class="mute">Aún hay ${3 - S.open.length} sin abrir.</p>` : ''}<label><b>Ponle un mote (opcional)</b><input type="text" id="nick" maxlength="12" placeholder="${esc(m.name)}" autocomplete="off"></label>`, btn('adopt', `Elegir a ${esc(m.name)}`, 'go'));
@@ -332,12 +333,13 @@ function vLearn() {
 let tut: { m: MoveData; c: number }[] | null = null;
 function vTutor() { if (!tut) return go('stats'); setBot(`${head('Tutor', 'go:stats')}<p><b class="px">${S.coins} ₽</b> <span class="mute">Recordar un movimiento cuesta 200 ₽ y una MT, 800 ₽.</span></p>${tut.map(({ m, c }, i) => `<div class="it" style="grid-template-columns:1fr auto"><div><b>${esc(m.name)}</b>${ty(m.type)} <span class="mute">${m.cls === 'status' ? 'Estado' : `${m.cls === 'physical' ? 'Físico' : 'Especial'}, potencia ${m.power ?? 'variable'}`}${m.acc ? `, precisión ${m.acc}` : ''}</span></div>${btn('teach:' + i, c + ' ₽', 'go', S.coins < c)}</div>`).join('') || '<p>No le queda nada por aprender aquí.</p>'}`); }
 let wipe = false;
-function vOpts() { setBot(`${head('Ajustes')}<div class="g2">${btn('snd', S.snd ? 'Sonido: sí' : 'Sonido: no')}${btn('fast', S.fast ? 'Combates: rápidos' : 'Combates: normales')}</div>${btn('d3', S.d3 ? 'Modelos 3D: sí' : 'Modelos 3D: no (sprites animados)')}<h3>Partida</h3><p class="mute">Se guarda sola en este navegador. Haz una copia si vas a cambiar de aparato o a borrar datos.</p><div class="g2">${btn('exp', 'Descargar copia')}${btn('imp', 'Cargar copia')}</div><input type="file" id="file" accept=".json,application/json" hidden>${btn('wipe', wipe ? 'Toca otra vez para borrar todo' : 'Empezar de cero', wipe ? 'red' : '')}<p class="mute">Datos y sprites de PokéAPI. Modelos del proyecto Pokemon-3D-api. Proyecto personal sin relación con Nintendo, Game Freak ni The Pokémon Company.</p>`); }
+function vBgs() { const now = petBg(), l = BG.choices(S.pet!.types); return `<h3>Fondo</h3><p class="mute">Se elige solo según el tipo de ${esc(petName())}. Toca otro si te gusta más.</p><div class="g3">${l.map(c => `<button class="card c bgc ${c.id === now ? 'on' : ''}" data-a="bg:${c.id}" aria-pressed="${c.id === now}">${BG.canvas(c.id, 'mini')}<b>${c.n}</b><span class="mute">${E.TYPE_ES[c.t]}</span></button>`).join('')}</div>`; }
+function vOpts() { setBot(`${head('Ajustes')}<div class="g2">${btn('snd', S.snd ? 'Sonido: sí' : 'Sonido: no')}${btn('fast', S.fast ? 'Combates: rápidos' : 'Combates: normales')}</div>${btn('d3', S.d3 ? 'Modelos 3D: sí' : 'Modelos 3D: no (sprites animados)')}${vBgs()}<h3>Partida</h3><p class="mute">Se guarda sola en este navegador. Haz una copia si vas a cambiar de aparato o a borrar datos.</p><div class="g2">${btn('exp', 'Descargar copia')}${btn('imp', 'Cargar copia')}</div><input type="file" id="file" accept=".json,application/json" hidden>${btn('wipe', wipe ? 'Toca otra vez para borrar todo' : 'Empezar de cero', wipe ? 'red' : '')}<p class="mute">Datos y sprites de PokéAPI. Modelos del proyecto Pokemon-3D-api. Proyecto personal sin relación con Nintendo, Game Freak ni The Pokémon Company.</p>`); }
 
 // ---------- minijuego ----------
 function miniGame() {
   const p = S.pet!; view = 'game'; topKey = 'game'; const H = top.clientHeight, W = top.clientWidth;
-  top.innerHTML = `${scene(p.types[0])}<div class="play" id="pl">${img(p, H * .36, false, 'me')}</div><div class="tag px" id="gs">0 bayas</div><div class="tag r px" id="gt">20</div>`;
+  top.innerHTML = `${scene(petBg())}<div class="play" id="pl">${img(p, H * .36, false, 'me')}</div><div class="tag px" id="gs">0 bayas</div><div class="tag r px" id="gt">20</div>`; BG.tick(true);
   setBot('<h2>¡Atrapa las bayas!</h2><p>Arrastra el dedo por la pantalla de arriba o usa las flechas. Las rocas restan 2.</p>');
   const pl = $('#pl'), me = pl.querySelector('.me') as HTMLElement; let x = W / 2, tx = x, score = 0, t0 = performance.now(), last = t0, spawn = 0, end = false; const its: { e: HTMLElement; x: number; y: number; v: number; bad: boolean }[] = [], KS = new Set<string>();
   const mvp = (e: PointerEvent) => { tx = e.clientX - top.getBoundingClientRect().left; }, kd = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) { KS.add(e.key); e.preventDefault(); } }, ku = (e: KeyboardEvent) => KS.delete(e.key);
@@ -360,7 +362,7 @@ const ACT: Record<string, (x: string) => any> = {
   gen: x => { const i = +x; S.gens = S.gens.includes(i) ? S.gens.filter(g => g !== i) : [...S.gens, i].sort(); if (!S.gens.length) S.gens = [i]; save(); render(); },
   roll: async () => { const l = await work('Preparando tres Poké Balls…', async () => { const ids: number[] = []; while (ids.length < 3) ids.push(await A.randomSpecies({ lvl: 5, base: true, gens: S.gens, not: ids })); return Promise.all(ids.map(i => A.buildMon(i, 5, { shiny: Math.random() < SHINY, ivMin: 10 }))); }); if (l) { S.balls = l; S.open = []; sel = -1; S.phase = 'balls'; saveNow(); render(); } },
   ball: x => { const i = +x; if (!S.open.includes(i)) { S.open.push(i); save(); const m = S.balls[i]; cry(m); if (m.shiny) { jingle([1047, 1319, 1568, 2093]); toast('¡Es shiny!'); } else beep(500, .15, 'square', 900); } sel = i; render(); },
-  adopt: () => { const m = S.balls[sel]; if (!m) return; S.nick = (document.getElementById('nick') as HTMLInputElement).value.trim().slice(0, 12); S.pet = m; S.balls = []; S.phase = 'play'; S.born = S.last = Date.now(); view = 'home'; saveNow(); render(); toast(`¡${petName()} ya es tu compañero!`); try { navigator.storage?.persist?.(); } catch { /* opcional */ } },
+  adopt: () => { const m = S.balls[sel]; if (!m) return; S.bg = ''; S.nick = (document.getElementById('nick') as HTMLInputElement).value.trim().slice(0, 12); S.pet = m; S.balls = []; S.phase = 'play'; S.born = S.last = Date.now(); view = 'home'; saveNow(); render(); toast(`¡${petName()} ya es tu compañero!`); try { navigator.storage?.persist?.(); } catch { /* opcional */ } },
   pat: () => { if (turned) { turned = false; return; } if (S.asleep) return toast('Shh, está durmiendo.'); hop(); pop('', true); if (Date.now() - patT > 4000) { patT = Date.now(); S.mood = clamp(S.mood + 2); S.bond = clamp(S.bond + .3); beep(700, .08, 'sine', 1000); save(); if (view === 'home') render(); } if (Math.random() < .3) cry(S.pet!); },
   bath: () => { if (S.clean >= 97 && !S.poops) return toast('Ya está reluciente.'); S.clean = 100; S.poops = 0; S.mood = clamp(S.mood + 3); save(); render(); pop('¡Limpio!'); hop(); beep(500, .3, 'sine', 1200); },
   sleep: () => { if (!S.asleep && S.energy > 95) return toast('No tiene sueño.'); S.asleep = !S.asleep; save(); render(); },
@@ -379,7 +381,7 @@ const ACT: Record<string, (x: string) => any> = {
   sw: async x => { const B = bt!, i = +x, m = B.b.s[0].team[i]; if (B.busy || i === B.b.s[0].cur) return; if (m.hp <= 0) return toast(`${m.name} no puede combatir.`); if (B.must) { B.must = false; B.busy = true; B.tab = 'moves'; vBattle(); await playEv(E.switchIn(B.b, 0, i)); return unlock(); } if (!E.canSwitch(B.b, 0)) return toast('No puede retirarse: está atrapado.'); act({ k: 'switch', i }); },
   bitem: x => { const B = bt!; if (B.busy) return; const c = clone(E.act(B.b, 0)); if (!ITEMS[x].use(c)) return toast('No tendría efecto.'); take(x); save(); act({ k: 'item', name: ITEMS[x].n, apply: m => { ITEMS[x].use(m); } }); },
   flee: () => { if (bt!.busy) return; if (!quit) { quit = true; return vBattle(); } bt!.b.over = 1; finish(bt!.kind === 'wild'); },
-  fast: () => { S.fast = !S.fast; save(); render(); }, snd: () => { S.snd = !S.snd; save(); render(); }, d3: () => { S.d3 = !S.d3; if (S.d3 && !D3.available()) { S.d3 = false; toast('Este navegador no permite gráficos 3D.'); } D3.opts.on = S.d3; topKey = ''; save(); render(); },
+  fast: () => { S.fast = !S.fast; save(); render(); }, snd: () => { S.snd = !S.snd; save(); render(); }, d3: () => { S.d3 = !S.d3; if (S.d3 && !D3.available()) { S.d3 = false; toast('Este navegador no permite gráficos 3D.'); } D3.opts.on = S.d3; topKey = ''; save(); render(); }, bg: x => { S.bg = x; save(); render(); },
   sg: x => { sg = +x; vSwap(); }, sr: x => { sr = +x; vSwap(); }, climb: () => climb(false), trade: () => climb(true),
   forget: x => { const s = S.pet!.moves[+x], m = pend!; if (S.coins < cost) return; S.coins -= cost; S.pet!.moves[+x] = { m, pp: m.pp }; S.learn = S.learn.filter(l => l !== m.slug); toast(`Olvidó ${s.m.name} y aprendió ${m.name}.`); pend = null; cost = 0; tut = null; save(); go(S.learn.length ? 'learn' : 'home'); },
   nolearn: () => { S.learn = S.learn.filter(l => l !== pend!.slug); pend = null; save(); go(S.learn.length ? 'learn' : 'home'); },
