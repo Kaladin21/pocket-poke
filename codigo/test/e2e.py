@@ -34,8 +34,8 @@ with sync_playwright() as pw:
     C=lambda a:p.click(f'[data-a="{a}"]:not([disabled])',timeout=15000)
     C('roll');p.wait_for_selector('[data-a="ball:0"]')
     for i in range(3):C(f'ball:{i}')
-    p.wait_for_function("document.querySelectorAll('.balls .m3.ready').length>=2",timeout=30000);shot(p,'02balls');before=p.inner_text('.balls');p.reload();p.wait_for_selector('.balls em');assert p.inner_text('.balls')==before
-    C('ball:1');p.fill('#nick','<b>Tito');C('adopt');
+    p.wait_for_function("document.querySelectorAll('.balls .m3 img').length>=2",timeout=30000);shot(p,'02balls');before=p.inner_text('.balls');p.reload();p.wait_for_selector('.balls em');assert p.inner_text('.balls')==before
+    C('ball:1');p.fill('#nick','<b>Tito');C('adopt');C('go:opts');C('d3');C('go:home')
     try:p.wait_for_selector('#pet .ready',timeout=20000)
     except Exception:print('SIN3D',p.evaluate("document.querySelector('#pet').innerHTML.slice(0,300)"),errs[-3:])
     shot(p,'03home');bb=p.query_selector('#pet').bounding_box();p.mouse.move(bb['x']+bb['width']/2,bb['y']+bb['height']/2);p.mouse.down();p.mouse.move(bb['x']+bb['width']/2+110,bb['y']+30,steps=6);shot(p,'03spin');p.mouse.up()

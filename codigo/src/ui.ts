@@ -12,7 +12,7 @@ interface State {
   food: number; energy: number; mood: number; clean: number; bond: number; sick: boolean; bad: number; asleep: boolean; poops: number; last: number; born: number;
   coins: number; bag: Record<string, number>; run: Run | null; learn: string[]; rec: { floor: number; runs: number; wins: number; losses: number; clears: number; swaps: number }; snd: boolean; fast: boolean; d3: boolean; rules: number; bg: string;
 }
-const fresh = (): State => ({ v: 1, phase: 'new', gens: A.GENS.map((_, i) => i), balls: [], open: [], pet: null, nick: '', food: 80, energy: 100, mood: 80, clean: 100, bond: 20, sick: false, bad: 0, asleep: false, poops: 0, last: Date.now(), born: Date.now(), coins: 300, bag: { 'oran-berry': 5, potion: 3 }, run: null, learn: [], rec: { floor: 0, runs: 0, wins: 0, losses: 0, clears: 0, swaps: 0 }, snd: true, fast: false, d3: true, rules: 7, bg: '' });
+const fresh = (): State => ({ v: 1, phase: 'new', gens: A.GENS.map((_, i) => i), balls: [], open: [], pet: null, nick: '', food: 80, energy: 100, mood: 80, clean: 100, bond: 20, sick: false, bad: 0, asleep: false, poops: 0, last: Date.now(), born: Date.now(), coins: 300, bag: { 'oran-berry': 5, potion: 3 }, run: null, learn: [], rec: { floor: 0, runs: 0, wins: 0, losses: 0, clears: 0, swaps: 0 }, snd: true, fast: false, d3: false, rules: 7, bg: '' });
 let S = fresh();
 const SHINY = 1 / 40, KEY = 'poke-pet-save';
 let saveT = 0, warned = false;
@@ -57,7 +57,7 @@ const statRows = (m: Mon, full = false) => { const s = E.statsOf(m), u = E.natUp
 async function migrate() {
   if (S.rules >= 7) return; const l = [S.pet, ...S.balls, ...(S.run ? [...S.run.allies, ...S.run.foe.team] : [])].filter(Boolean) as Mon[];
   const ok = !l.length || await work('Actualizando tu partida a la nueva versión…', async () => { for (const m of l) await A.refresh(m); return true; });
-  if (ok) { S.rules = 7; if (S.gens.length === 4) S.gens = A.GENS.map((_, i) => i); topKey = ''; evoFor = 0; saveNow(); if (l.length) toast('¡Partida actualizada! Ahora hay 7 generaciones y modelos 3D.', 4500); }
+  if (ok) { S.rules = 7; if (S.gens.length === 4) S.gens = A.GENS.map((_, i) => i); topKey = ''; evoFor = 0; saveNow(); if (l.length) toast('¡Partida actualizada! Ahora hay 7 generaciones y modelos 3D opcionales (en Ajustes).', 4500); }
 }
 // girar a la mascota arrastrando
 let turned = false, dragX: number | null = null, dragSum = 0;
@@ -158,6 +158,7 @@ async function loadEvos() { const p = S.pet!; if (evoFor === p.id) return; try {
 
 // ---------- vistas ----------
 function render() {
+  D3.opts.on = S.d3;
   if (S.phase === 'new') return vNew(); if (S.phase === 'balls') return vBalls();
   if (view !== 'battle' && view !== 'game') { if (view === 'tower' && S.run) foeTop(); else if (view !== 'swap' && view !== 'result') homeTop(); }
   ({ home: vHome, bag: vBag, shop: vShop, stats: vStats, train: vTrain, tower: vTower, battle: vBattle, result: vResult, swap: vSwap, game: () => { }, opts: vOpts, learn: vLearn, tutor: vTutor, fame: vFame } as Record<View, () => void>)[view]();
@@ -381,7 +382,7 @@ const ACT: Record<string, (x: string) => any> = {
   sw: async x => { const B = bt!, i = +x, m = B.b.s[0].team[i]; if (B.busy || i === B.b.s[0].cur) return; if (m.hp <= 0) return toast(`${m.name} no puede combatir.`); if (B.must) { B.must = false; B.busy = true; B.tab = 'moves'; vBattle(); await playEv(E.switchIn(B.b, 0, i)); return unlock(); } if (!E.canSwitch(B.b, 0)) return toast('No puede retirarse: está atrapado.'); act({ k: 'switch', i }); },
   bitem: x => { const B = bt!; if (B.busy) return; const c = clone(E.act(B.b, 0)); if (!ITEMS[x].use(c)) return toast('No tendría efecto.'); take(x); save(); act({ k: 'item', name: ITEMS[x].n, apply: m => { ITEMS[x].use(m); } }); },
   flee: () => { if (bt!.busy) return; if (!quit) { quit = true; return vBattle(); } bt!.b.over = 1; finish(bt!.kind === 'wild'); },
-  fast: () => { S.fast = !S.fast; save(); render(); }, snd: () => { S.snd = !S.snd; save(); render(); }, d3: () => { S.d3 = !S.d3; if (S.d3 && !D3.available()) { S.d3 = false; toast('Este navegador no permite gráficos 3D.'); } D3.opts.on = S.d3; topKey = ''; save(); render(); }, bg: x => { S.bg = x; save(); render(); },
+  fast: () => { S.fast = !S.fast; save(); render(); }, snd: () => { S.snd = !S.snd; save(); render(); }, d3: () => { S.d3 = !S.d3; if (S.d3 && !D3.available()) { S.d3 = false; toast('Este navegador no permite gráficos 3D.'); } topKey = ''; save(); render(); }, bg: x => { S.bg = x; save(); render(); },
   sg: x => { sg = +x; vSwap(); }, sr: x => { sr = +x; vSwap(); }, climb: () => climb(false), trade: () => climb(true),
   forget: x => { const s = S.pet!.moves[+x], m = pend!; if (S.coins < cost) return; S.coins -= cost; S.pet!.moves[+x] = { m, pp: m.pp }; S.learn = S.learn.filter(l => l !== m.slug); toast(`Olvidó ${s.m.name} y aprendió ${m.name}.`); pend = null; cost = 0; tut = null; save(); go(S.learn.length ? 'learn' : 'home'); },
   nolearn: () => { S.learn = S.learn.filter(l => l !== pend!.slug); pend = null; save(); go(S.learn.length ? 'learn' : 'home'); },
@@ -404,5 +405,5 @@ setInterval(() => { tick(); if (view === 'home' && S.phase === 'play' && !workin
   await A.openDb(); let a: State | null = null, b: State | null = null;
   try { const r = await A.dbGet('s', 'save'); if (r) a = JSON.parse(r); } catch { /* ilegible */ } try { const r = localStorage.getItem(KEY); if (r) b = JSON.parse(r); } catch { /* sin localStorage */ }
   const s = a && b ? (a.last >= b.last ? a : b) : a || b; if (s && s.v === 1) { S = { ...fresh(), ...s }; if (!(s as any).rules) S.rules = 0; }
-  D3.opts.on = S.d3; tick(); render(); await migrate(); render();
+  tick(); render(); await migrate(); render();
 })();
