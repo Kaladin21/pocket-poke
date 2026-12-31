@@ -1,0 +1,27 @@
+POCKET POKE 3D
+
+JUGAR
+Doble clic en "Pocket Poke 3D.html" (Chrome, Edge o Firefox). Hace falta internet
+para cargar cada Pokémon por primera vez.
+
+TU PARTIDA
+Se guarda en el navegador, no en esta carpeta. Para tener una copia aquí:
+Ajustes > Descargar copia, y mueve "partida-mascota.json" a esta carpeta.
+Para recuperarla: Ajustes > Cargar copia.
+
+ESTADO DEL PROYECTO (versión 2, 30 de diciembre de 2026)
+- 809 Pokémon, 1.ª a 7.ª generación, con modelos 3D
+- Mascota: hambre, energía, ánimo, higiene, vínculo, evolución
+- Entrenamiento, tienda, tutor y minijuego
+- Torre de 50 entrenadores, 3 contra 3, con intercambio tras cada victoria
+Pendiente: 3D para casi todos los shiny y las tarjetas pequeñas, megaevoluciones,
+movimientos Z, formas de Alola, habilidades y objetos equipados.
+
+MODIFICARLO
+El código está en "codigo". Con Node.js instalado, abre una terminal ahí y ejecuta:
+  npm install
+  npm run build
+Los archivos de "test" necesitan copias locales de PokéAPI, sus sprites y los modelos.
+
+Uso privado. Datos y sprites de PokéAPI; modelos de Pokemon-3D-api. Pokémon
+pertenece a Nintendo, Creatures y Game Freak.

@@ -1,0 +1,8 @@
+{
+  "name": "pocket-poke-3d",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "esbuild": "^0.28.0" }
+}
