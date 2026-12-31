@@ -32,6 +32,7 @@ const petName = () => S.nick || S.pet!.name;
 let ac: AudioContext | null = null;
 function beep(f: number, d = .1, type: OscillatorType = 'square', to = f, vol = .05) { if (!S.snd) return; try { ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(ac.destination); o.start(); o.stop(t + d); } catch { /* sin audio */ } }
 const jingle = (n: number[]) => n.forEach((f, i) => setTimeout(() => beep(f, .14), i * 110));
+const music = () => { if (ac) M.play(ac, S.snd && S.mus ? view === 'battle' ? 'battle' : 'calm' : ''); };
 function cry(m: Mon) { if (!S.snd || !m.cry) return; try { const a = new Audio(m.cry); a.volume = .25; a.play().catch(() => { }); } catch { /* sin audio */ } }
 
 // ---------- piezas ----------
@@ -159,7 +160,7 @@ async function loadEvos() { const p = S.pet!; if (evoFor === p.id) return; try {
 
 // ---------- vistas ----------
 function render() {
-  D3.opts.on = S.d3;
+  D3.opts.on = S.d3; music();
   if (S.phase === 'new') return vNew(); if (S.phase === 'balls') return vBalls();
   if (view !== 'battle' && view !== 'game') { if (view === 'tower' && S.run) foeTop(); else if (view !== 'swap' && view !== 'result') homeTop(); }
   ({ home: vHome, bag: vBag, shop: vShop, stats: vStats, train: vTrain, tower: vTower, battle: vBattle, result: vResult, swap: vSwap, game: () => { }, opts: vOpts, learn: vLearn, tutor: vTutor, fame: vFame } as Record<View, () => void>)[view]();
@@ -227,7 +228,7 @@ const pause = (ms: number) => new Promise<void>(r => { const t = setTimeout(done
 function begin(kind: Bt['kind'], mine: Mon[], foes: Mon[], foe: T.Foe | null, lead = 0, diff = 0) {
   const t = clone(mine), f = clone(foes); t[0].care = care(); t[0].bond = S.bond; if (S.nick) t[0].name = S.nick;
   const b = E.newBattle(t, f, kind === 'wild', foe?.name || ''); if (t[lead]?.hp > 0) { b.s[0].cur = lead; b.seen = [lead]; }
-  bt = { b, kind, foe, diff, busy: true, tab: 'moves', must: false, show: [b.s[0].cur, 0], used: new Set() }; view = 'battle'; arena(); vBattle(); cry(f[0]);
+  bt = { b, kind, foe, diff, busy: true, tab: 'moves', must: false, show: [b.s[0].cur, 0], used: new Set() }; view = 'battle'; music(); arena(); vBattle(); cry(f[0]);
   (async () => { await line(kind === 'wild' ? `¡Un ${f[0].name} salvaje quiere pelea!` : `¡${foe!.cls} ${foe!.name} saca a ${f[0].name}!`); await line(`¡Adelante, ${E.act(b, 0).name}!`); unlock(); })();
 }
 function arena() {
@@ -336,7 +337,7 @@ let tut: { m: MoveData; c: number }[] | null = null;
 function vTutor() { if (!tut) return go('stats'); setBot(`${head('Tutor', 'go:stats')}<p><b class="px">${S.coins} ₽</b> <span class="mute">Recordar un movimiento cuesta 200 ₽ y una MT, 800 ₽.</span></p>${tut.map(({ m, c }, i) => `<div class="it" style="grid-template-columns:1fr auto"><div><b>${esc(m.name)}</b>${ty(m.type)} <span class="mute">${m.cls === 'status' ? 'Estado' : `${m.cls === 'physical' ? 'Físico' : 'Especial'}, potencia ${m.power ?? 'variable'}`}${m.acc ? `, precisión ${m.acc}` : ''}</span></div>${btn('teach:' + i, c + ' ₽', 'go', S.coins < c)}</div>`).join('') || '<p>No le queda nada por aprender aquí.</p>'}`); }
 let wipe = false;
 function vBgs() { const now = petBg(), l = BG.choices(S.pet!.types); return `<h3>Fondo</h3><p class="mute">Se elige solo según el tipo de ${esc(petName())}. Toca otro si te gusta más.</p><div class="g3">${l.map(c => `<button class="card c bgc ${c.id === now ? 'on' : ''}" data-a="bg:${c.id}" aria-pressed="${c.id === now}">${BG.canvas(c.id, 'mini')}<b>${c.n}</b><span class="mute">${E.TYPE_ES[c.t]}</span></button>`).join('')}</div>`; }
-function vOpts() { setBot(`${head('Ajustes')}<div class="g2">${btn('snd', S.snd ? 'Sonido: sí' : 'Sonido: no')}${btn('mus', S.mus ? 'Música: sí' : 'Música: no', '', !S.snd)}</div>${btn('fast', S.fast ? 'Combates: rápidos' : 'Combates: normales')}${btn('d3', S.d3 ? 'Modelos 3D: sí' : 'Modelos 3D: no (sprites animados)')}${vBgs()}<h3>Partida</h3><p class="mute">Se guarda sola en este navegador. Haz una copia si vas a cambiar de aparato o a borrar datos.</p><div class="g2">${btn('exp', 'Descargar copia')}${btn('imp', 'Cargar copia')}</div><input type="file" id="file" accept=".json,application/json" hidden>${btn('wipe', wipe ? 'Toca otra vez para borrar todo' : 'Empezar de cero', wipe ? 'red' : '')}<p class="mute">Datos y sprites de PokéAPI. Modelos del proyecto Pokemon-3D-api. Proyecto personal sin relación con Nintendo, Game Freak ni The Pokémon Company.</p>`); }
+function vOpts() { setBot(`${head('Ajustes')}<div class="g2">${btn('snd', S.snd ? 'Sonido: sí' : 'Sonido: no')}${btn('mus', S.mus ? 'Música: sí' : 'Música: no', '', !S.snd)}</div>${btn('fast', S.fast ? 'Combates: rápidos' : 'Combates: normales')}${btn('d3', S.d3 ? 'Modelos 3D: sí' : 'Modelos 3D: no (sprites animados)')}${vBgs()}<h3>Música tranquila</h3><p class="mute">Puedes poner tu propia canción (MP3, OGG o WAV). Solo suena en este navegador: no se sube a ningún sitio.</p>${btn('song', M.hasOwn() ? 'Volver a la música del juego' : 'Usar mi canción')}<input type="file" id="songf" accept="audio/*" hidden><h3>Partida</h3><p class="mute">Se guarda sola en este navegador. Haz una copia si vas a cambiar de aparato o a borrar datos.</p><div class="g2">${btn('exp', 'Descargar copia')}${btn('imp', 'Cargar copia')}</div><input type="file" id="file" accept=".json,application/json" hidden>${btn('wipe', wipe ? 'Toca otra vez para borrar todo' : 'Empezar de cero', wipe ? 'red' : '')}<p class="mute">Datos y sprites de PokéAPI. Modelos del proyecto Pokemon-3D-api. Proyecto personal sin relación con Nintendo, Game Freak ni The Pokémon Company.</p>`); }
 
 // ---------- minijuego ----------
 function miniGame() {
@@ -383,7 +384,11 @@ const ACT: Record<string, (x: string) => any> = {
   sw: async x => { const B = bt!, i = +x, m = B.b.s[0].team[i]; if (B.busy || i === B.b.s[0].cur) return; if (m.hp <= 0) return toast(`${m.name} no puede combatir.`); if (B.must) { B.must = false; B.busy = true; B.tab = 'moves'; vBattle(); await playEv(E.switchIn(B.b, 0, i)); return unlock(); } if (!E.canSwitch(B.b, 0)) return toast('No puede retirarse: está atrapado.'); act({ k: 'switch', i }); },
   bitem: x => { const B = bt!; if (B.busy) return; const c = clone(E.act(B.b, 0)); if (!ITEMS[x].use(c)) return toast('No tendría efecto.'); take(x); save(); act({ k: 'item', name: ITEMS[x].n, apply: m => { ITEMS[x].use(m); } }); },
   flee: () => { if (bt!.busy) return; if (!quit) { quit = true; return vBattle(); } bt!.b.over = 1; finish(bt!.kind === 'wild'); },
-  fast: () => { S.fast = !S.fast; save(); render(); }, snd: () => { S.snd = !S.snd; save(); render(); }, mus: () => { S.mus = !S.mus; save(); render(); }, d3: () => { S.d3 = !S.d3; if (S.d3 && !D3.available()) { S.d3 = false; toast('Este navegador no permite gráficos 3D.'); } topKey = ''; save(); render(); }, bg: x => { S.bg = x; save(); render(); },
+  fast: () => { S.fast = !S.fast; save(); render(); }, snd: () => { S.snd = !S.snd; save(); render(); }, mus: () => { S.mus = !S.mus; save(); render(); },
+  song: () => {
+    if (M.hasOwn()) { M.setOwn(null); A.dbPut('s', 'song', null); return render(); }
+    const f = document.getElementById('songf') as HTMLInputElement; f.onchange = async () => { try { const b = await f.files![0].arrayBuffer(); await (ac ||= new AudioContext()).decodeAudioData(b.slice(0)); M.setOwn(b); const ok = await A.dbPut('s', 'song', b); render(); toast(ok ? 'Canción guardada en este navegador.' : 'Suena ahora, pero no se pudo guardar.'); } catch { toast('No se puede leer esa canción. Prueba con MP3, OGG o WAV.', 4500); } }; f.click();
+  }, d3: () => { S.d3 = !S.d3; if (S.d3 && !D3.available()) { S.d3 = false; toast('Este navegador no permite gráficos 3D.'); } topKey = ''; save(); render(); }, bg: x => { S.bg = x; save(); render(); },
   sg: x => { sg = +x; vSwap(); }, sr: x => { sr = +x; vSwap(); }, climb: () => climb(false), trade: () => climb(true),
   forget: x => { const s = S.pet!.moves[+x], m = pend!; if (S.coins < cost) return; S.coins -= cost; S.pet!.moves[+x] = { m, pp: m.pp }; S.learn = S.learn.filter(l => l !== m.slug); toast(`Olvidó ${s.m.name} y aprendió ${m.name}.`); pend = null; cost = 0; tut = null; save(); go(S.learn.length ? 'learn' : 'home'); },
   nolearn: () => { S.learn = S.learn.filter(l => l !== pend!.slug); pend = null; save(); go(S.learn.length ? 'learn' : 'home'); },
@@ -400,7 +405,7 @@ document.addEventListener('click', e => {
 });
 let rw = 0; addEventListener('resize', () => { clearTimeout(rw); rw = window.setTimeout(() => { if (view === 'battle' && bt) { for (const s of [0, 1]) if (shown[s].hp > 0) fig(s); } else if (view !== 'game' && !(document.activeElement instanceof HTMLInputElement)) { topKey = ''; render(); } }, 200); });
 // los navegadores solo dejan sonar tras un toque; va después del manejador de acciones para ver ya el ajuste nuevo
-document.addEventListener('click', () => { const on = S.snd && S.mus; if (!ac && !on) return; try { ac ||= new AudioContext(); if (ac.state !== 'running') ac.resume(); M.play(ac, on); } catch { /* sin audio */ } });
+document.addEventListener('click', () => { if (!ac && !(S.snd && S.mus)) return; try { ac ||= new AudioContext(); if (ac.state !== 'running') ac.resume(); music(); } catch { /* sin audio */ } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) ac?.suspend(); else ac?.resume(); if (document.hidden) { tick(); saveNow(); } else if (view === 'home') { tick(); render(); } });
 setInterval(() => { tick(); if (view === 'home' && S.phase === 'play' && !working) render(); }, 15000);
 
@@ -408,5 +413,5 @@ setInterval(() => { tick(); if (view === 'home' && S.phase === 'play' && !workin
   await A.openDb(); let a: State | null = null, b: State | null = null;
   try { const r = await A.dbGet('s', 'save'); if (r) a = JSON.parse(r); } catch { /* ilegible */ } try { const r = localStorage.getItem(KEY); if (r) b = JSON.parse(r); } catch { /* sin localStorage */ }
   const s = a && b ? (a.last >= b.last ? a : b) : a || b; if (s && s.v === 1) { S = { ...fresh(), ...s }; if (!(s as any).rules) S.rules = 0; }
-  tick(); render(); await migrate(); render();
+  M.setOwn(await A.dbGet('s', 'song') || null); tick(); render(); await migrate(); render();
 })();
